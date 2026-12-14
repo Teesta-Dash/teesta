@@ -165,7 +165,7 @@ const mon=m=>m=='older'?'Before Apr':MNS[+m.slice(5)-1]+' '+m.slice(2,4);
 const title=s=>s.toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase());
 const nk=s=>s.toLowerCase().replace(/[^a-z]/g,'').slice(0,8);
 let D=null;
-const head=(e,h,p,k)=>`<div class="head"><p class="eyebrow">${e}</p><h1>${h}</h1><p>${p}</p>${k?`<div class="kpis">${k.map(([v,l,c])=>`<div class="kpi ${c||''}"><b>${v}</b><span>${l}</span></div>`).join('')}</div>`:''}</div>`;
+const head=(e,h,p,k)=>`<div class="head"><p class="eyebrow">${e}</p><h1>${h}</h1>${p?`<p>${p}</p>`:''}${k?`<div class="kpis">${k.map(([v,l,c])=>`<div class="kpi ${c||''}"><b>${v}</b><span>${l}</span></div>`).join('')}</div>`:''}</div>`;
 const bars=(rows,max,cls='')=>`<div class="bars">${rows.map(r=>`<div class="bar"><span title="${esc(r[0])}">${esc(r[0])}</span><div class="track"><i class="${r[3]||cls}" style="width:${Math.max(.5,100*Math.abs(r[1])/(max||1)).toFixed(1)}%"></i></div><em>${esc(r[2])}</em></div>`).join('')}</div>`;
 
 const V={
@@ -384,7 +384,7 @@ const fresh=FR&&FR.rows.length?`<details class="box smore"><summary><h2>Data dat
 <div class="frg"><div class="fro"><h3>Older than ${dt(FR.cutoff)}</h3>${FR.rows.some(r=>r.old)?`<ul class="sml">${FR.rows.filter(r=>r.old).map(frRow).join('')}</ul>`:'<p class="sub">None. Every section is recent.</p>'}</div>
 <div class="frn"><h3>Up to date</h3><ul class="sml">${FR.rows.filter(r=>!r.old).map(frRow).join('')}</ul></div></div>
 ${frw.length?`<p class="frx"><b>Waiting on:</b> ${frw.map(esc).join('; ')}. Company totals and transporter ledgers are read from the books, so they move only when the books are read again.</p>`:''}</details>`:'';
-return head('Summary','Today',`The numbers that matter, as on ${dt(D.built.slice(0,10))}. Tap a tile to open its section.`,null)+intelTiles(now)+fresh+
+return head('Summary','Today','',null)+intelTiles(now)+fresh+
 `<details class="box smore"><summary><h2>${P?`What changed since ${pday}`:'Main figures'}</h2><span>Show</span></summary><div class="smg">${cards.join('')}</div>`+(NW&&NW.has?nwSummary():'')+pos+tps+
 `<div><h2>In short</h2>${lines.length?`<ul class="sml">${lines.map(l=>`<li><a href="#${l[1]}" style="color:inherit">${esc(l[0])}</a></li>`).join('')}</ul>`:`<p class="sub">${P?'No change in the main figures since '+pday+'.':'Nothing to compare yet.'}</p>`}</div></details>`}
 
