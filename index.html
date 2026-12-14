@@ -319,7 +319,7 @@ return nwWrap(cnt,(L.length?nwList(L):'')+extra)}
 function nwSummary(){if(!NW.has)return'';const PG=[['sales','Sales','new challans and sales'],['bags','Bag Stock','stock reports and orders'],['creditors','Creditors','supplier balances'],['debtors','Debtors','dealer dues'],['consumption','Consumption','weekly and monthly spend'],['marketing','Marketing','dispatch and SSP report'],['expenses','Marketing Expenses','staff expense rows'],['transport','Transporter','freight mails and dues']];
 return`<div class="box"><h2>New on each page since ${esc(nwDay())}</h2><p class="sub">Open a page to see its new rows shaded blue. The menu shows the same counts.</p><div class="smg">${PG.map(([k,l,w])=>{const c=NW.c[k]||0,F=c?null:NWS.find(N=>N!==NW0&&nwOk(N,k));return`<a class="sm ${c?'new':'same'}" href="#${k}"><span class="sl">${l}</span><b>${c?c+' new or changed':'Nothing new'}</b><span class="sc">${F?`Before that: ${F.c[k]} since ${esc(F.day)}`:w}</span><span class="sg">Open →</span></a>`}).join('')}</div></div>`}
 function nwNav(){document.querySelectorAll('nav a[href^="#"]').forEach(a=>{a.querySelector('.nwc')?.remove();const pg=a.getAttribute('href').slice(1),N=nwFor(pg)||NW0,c=N&&N.c[pg];if(c){const s=document.createElement('span');s.className='nwc'+(N!==NW0?' o':'');s.textContent=c;s.title=c+' new or changed since '+(N.day||'the last refresh')+"'s refresh";a.append(s)}})}
-function nwPlace(v){if(v=='home'||v=='consumption')return;const h=app.querySelector('.head');if(!h)return;h.insertAdjacentHTML('afterend',v=='summary'?nwSummary():nwBox(v))}
+function nwPlace(v){if(v=='home'||v=='consumption'||v=='summary')return;const h=app.querySelector('.head');if(!h)return;h.insertAdjacentHTML('afterend',v=='summary'?nwSummary():nwBox(v))}
 /* ---------- summary: what changed since the previous day's refresh ---------- */
 function snapMetrics(X){const keep=D;D=X;const M={};const T=(k,f)=>{try{const v=f();if(v)M[k]=v}catch(e){}};
 T('sales',()=>{const S=X.sales;if(!S||!S.hist)return;const c=S.hist[S.fy];return{v:Object.values(c).reduce((a,v)=>a+v.reduce((x,y)=>x+(y||0),0),0),on:S.asOf}});
@@ -332,6 +332,31 @@ T('tp',()=>{if(!X.transportSheet)return;const h=V.transport(),g=l=>{const m=h.ma
 D=keep;return M}
 function posClear(){const h=D.sspHtml||'';const m=h.match(/<script[^>]*id="cl"[^>]*>([\s\S]*?)<\/script>/);if(!m)return null;let CL;try{CL=JSON.parse(m[1])}catch(e){return null}
 const c={};for(const x of Object.values(CL))for(const j in x)c[j]=(c[j]||0)+(x[j]||0);const pv=(h.match(/PREV='([^']*)'/)||[])[1]||'the previous report';return{c,pv}}
+function intelTiles(now){const T=[],rs=v=>{const a=Math.abs(v),sg=v<0?'−':'';return sg+(a>=1e7?'₹'+(a/1e7).toFixed(2)+' cr':a>=1e5?'₹'+(a/1e5).toFixed(1)+' L':'₹'+Math.round(a).toLocaleString('en-IN'))};
+const tt=x=>title(String(x||'')).replace(/-(?=\S)/,', ');const add=o=>{try{const t=o();if(t)T.push(t)}catch(e){console.error(e)}};
+const li=R=>R.length?`<ul class="itl">${R.map(([a,b])=>`<li><span>${esc(a)}</span><b>${b}</b></li>`).join('')}</ul>`:'';
+add(()=>{const d=now.debtors,c=now.creditors,t=now.transport;if(!d||!c)return;const tr=t?t.v:0,g=d.v-c.v-tr;
+return{s:g<0?'r':'g',tag:g<0?'We owe more':'In our favour',l:'Cash gap',v:rs(g),d:`Dealers owe us <b>${rs(d.v)}</b>; we owe suppliers <b>${rs(c.v)}</b>${t?` and transporters <b>${rs(tr)}</b>`:''}.`,go:'debtors',gl:'Debtors · Creditors'}});
+add(()=>{const d=now.debtors;if(!d)return;const R=D.debtors.rows.filter(r=>r.due>0),on=D.debtors.asOf||D.built.slice(0,10);
+return{s:'g',tag:'This month',l:'Collected this month',v:rs(d.rec),d:`Up to ${dt(on)}. <b>${R.length} dealers</b> still owe ${rs(d.v)}.`,go:'debtors',gl:'Debtors'}});
+add(()=>{const R=D.debtors.rows.filter(r=>r.due>0&&/OVER/i.test(r.flag||'')).sort((a,b)=>b.due-a.due);if(!R.length)return{s:'g',tag:'Clear',l:'Overdue dealers',v:'None',d:'No dealer is marked overdue.',go:'debtors',gl:'Debtors'};
+const tot=R.reduce((a,r)=>a+r.due,0),due=now.debtors.v;return{s:tot>due*.1?'r':'a',tag:'Follow up',l:'Overdue dealers',v:rs(tot),d:`<b>${R.length} dealer${R.length>1?'s':''}</b> marked overdue. Top ${Math.min(3,R.length)}:`,x:li(R.slice(0,3).map(r=>[tt(r.dealer),rs(r.due)])),go:'debtors',gl:'Debtors'}});
+add(()=>{const S=D.sales;if(!S||!S.hist)return;const fys=Object.keys(S.hist).sort(),i=fys.indexOf(S.fy),pf=fys[i-1];if(!pf)return;
+const mon=a=>{const m=Array(12).fill(0);for(const v of Object.values(a))v.forEach((x,j)=>m[j]+=x||0);return m};const A=mon(S.hist[S.fy]),B=mon(S.hist[pf]);
+const mi=(new Date(S.asOf).getMonth()+9)%12,sa=A.slice(0,mi).reduce((a,b)=>a+b,0),sb=B.slice(0,mi).reduce((a,b)=>a+b,0);if(!sb)return;const pc=(sa-sb)/sb*100;
+const MN=['Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec','Jan','Feb','Mar'],last=now.last;
+return{s:pc>=0?'g':'r',tag:pc>=0?'Ahead':'Behind',l:'Dispatch pace',v:(pc>=0?'+':'−')+Math.abs(pc).toFixed(1)+'%',d:`${MN[0]}–${MN[mi-1]} vs last year (<b>${num(sa)}</b> vs ${num(sb)} MT). ${MN[mi]} so far <b>${num(A[mi])} MT</b>${A[mi]>=B[mi]?`, already above all of last ${MN[mi]} (${num(B[mi])})`:` against ${num(B[mi])} in all of last ${MN[mi]}`}.${last?` Last dispatch ${dt(last.on)}.`:''}`,go:'sales',gl:'Sales'}});
+add(()=>{const B=D.bags||[];if(B.length<2)return;const L=B[B.length-1],ld=new Date(L.date);const F=B.filter(b=>(ld-new Date(b.date))/864e5>=6).pop()||B[0],days=(ld-new Date(F.date))/864e5;if(!days)return;
+const pm=Object.fromEntries(F.items.map(i=>[i.item,i.stock]));const C=L.items.filter(i=>/BAG/.test(i.item)).map(i=>{const r=Math.max(0,(pm[i.item]??i.stock)-i.stock)/days;return{i,r,c:r?i.stock/r:Infinity}}).filter(x=>x.r>0).sort((a,b)=>a.c-b.c);
+if(!C.length)return{s:'g',tag:'Fine',l:'Bag stock-out risk',v:'No risk',d:`No bag type is running down (reports ${dt(F.date)} to ${dt(L.date)}).`,go:'bags',gl:'Bag Stock'};
+const w=C[0],dd=Math.round(w.c);return{s:dd<15?'r':dd<30?'a':'g',tag:dd<15?'Order now':dd<30?'Watch':'Fine',l:'Bag stock-out risk',v:dd+' days',d:`<b>${esc(w.i.item.replace(/\s*-\s*/,' '))}</b> left at the recent use rate (${num(w.i.stock)} in stock, about ${num(Math.round(w.r/100)*100)} a day).${C.length>1?` Next: ${esc(C[1].i.item.replace(/\s*-\s*/,' '))} ${Math.round(C[1].c)} days.`:' Other bag types are not moving.'}`,go:'bags',gl:'Bag Stock'}});
+add(()=>{const R=(D.creditors.rows||[]).filter(r=>r.side=='Dr'&&r.bal>0).sort((a,b)=>b.bal-a.bal);if(!R.length)return;const tot=R.reduce((a,r)=>a+r.bal,0);
+return{s:'a',tag:'Recover',l:'Money with suppliers',v:rs(tot),d:'Advances not yet received as material.',x:li(R.slice(0,3).map(r=>[tt(r.party),rs(r.bal)])),go:'creditors',gl:'Creditors'}});
+add(()=>{const t=now.transport,X=D.transportSheet;if(!t||!X)return;const B=X.balance;let om=null,oa=0;B.cols.forEach((c,i)=>{const s=B.rows.reduce((a,r)=>a+(r[1][i]||0),0);if(s>0&&!om){om=c;oa=s}});
+const age=om?(()=>{const m=om.match(/(\w{3})-(\d{2})/);if(!m)return 0;const d0=new Date(m[1]+' 1, 20'+m[2]),d1=new Date(D.built.slice(0,10));return(d1.getFullYear()-d0.getFullYear())*12+d1.getMonth()-d0.getMonth()})():0;
+return{s:age>3?'r':age>1?'a':'g',tag:age>3?'Old dues':age>1?'Watch':'Current',l:'Transporter dues',v:rs(t.v),d:`${om?`Oldest unpaid month <b>${esc(om.replace(/-(\d\d)$/,' 20$1'))}</b> (${rs(oa)} balance still open). `:''}Freight sheet as on ${dt(X.asOf)}.`,go:'transport',gl:'Transporter'}});
+add(()=>{const pc=posClear();if(!pc)return;const c=pc.c;return{s:'g',tag:'Moving',l:'Stock with dealers (SSP)',v:num(c.rpt)+' MT',d:`Retailer POS stock, plus <b>${num(c.wpt)} MT</b> with wholesalers. Since ${esc(pc.pv)}: retailers sold <b>${(c.sold||0).toLocaleString('en-IN',{maximumFractionDigits:1})} MT</b>.`,go:'marketing',gl:'Marketing'}});
+return`<div class="itg">${T.map(t=>`<a class="it ${t.s}" href="#${t.go}"><div class="itl1">${t.l}<span class="itd">${t.tag}</span></div><div class="itv">${t.v}</div><div class="its">${t.d}</div>${t.x||''}<div class="itgo">${t.gl} →</div></a>`).join('')}</div>`}
 function summaryView(){const P=D.prev,now=snapMetrics(D),was=P?snapMetrics(P):{};const pday=P&&P.built?dt(P.built.slice(0,10)):null;
 const rs=v=>Math.abs(v)>=1e7?'₹'+(v/1e7).toFixed(2)+' cr':Math.abs(v)>=1e5?'₹'+(v/1e5).toFixed(2)+' L':inr(v);
 const ROWS=[['sales','Factory sales this year',v=>num(v)+' MT',1,'up'],['last','Last day\'s dispatch',v=>num(v)+' MT',1,'up'],['debtors','Dealers owe us',rs,1e4,'down'],['transport','We owe transporters',rs,1e3,'down'],['creditors','We owe raw material suppliers',rs,1e4,'down'],['bags','PP bags in stock',v=>num(v)+' bags',1,null]];
@@ -355,13 +380,13 @@ ${tpRow('Pending freight advance (outward)','adv')}${tpRow('Pending freight bala
 <tfoot><tr><td>Total</td><td class="n gt">${now.transport?inr(now.transport.v):''}</td><td class="n">${now.transport&&was.transport?((d=>Math.abs(d)<1?'No change':(d>0?'▲ ':'▼ ')+inr(Math.abs(d)))(now.transport.v-was.transport.v)):''}</td></tr></tfoot></table></div></a>`:'';
 const FR=D.freshness,frRow=r=>`<li><a href="#${r.go}" style="color:inherit"><b>${esc(r.sec)}</b>: ${esc(r.label||dt(r.on))}</a></li>`;
 const frw=FR?[...new Set(FR.rows.filter(r=>r.old&&r.wait).map(r=>r.wait))]:[];
-const fresh=FR&&FR.rows.length?`<div class="box"><h2>Today's report</h2><p class="sub">How recent each section's data is, as of this refresh on ${dt(FR.built)}. Tap a line to open that section.</p>
+const fresh=FR&&FR.rows.length?`<details class="box smore"><summary><h2>Data dates</h2><span>${FR.rows.filter(r=>r.old).length} older than ${dt(FR.cutoff)} · ${FR.rows.filter(r=>!r.old).length} up to date</span></summary><p class="sub">How recent each section's data is, as of this refresh on ${dt(FR.built)}. Tap a line to open that section.</p>
 <div class="frg"><div class="fro"><h3>Older than ${dt(FR.cutoff)}</h3>${FR.rows.some(r=>r.old)?`<ul class="sml">${FR.rows.filter(r=>r.old).map(frRow).join('')}</ul>`:'<p class="sub">None. Every section is recent.</p>'}</div>
 <div class="frn"><h3>Up to date</h3><ul class="sml">${FR.rows.filter(r=>!r.old).map(frRow).join('')}</ul></div></div>
-${frw.length?`<p class="frx"><b>Waiting on:</b> ${frw.map(esc).join('; ')}. Company totals and transporter ledgers are read from the books, so they move only when the books are read again.</p>`:''}</div>`:'';
-return head('Summary',P?`What changed since ${pday}`:'Today at a glance',intro,null)+fresh+
-`<div class="box"><div class="smg">${cards.join('')}</div></div>`+pos+tps+
-`<div class="box"><h2>In short</h2>${lines.length?`<ul class="sml">${lines.map(l=>`<li><a href="#${l[1]}" style="color:inherit">${esc(l[0])}</a></li>`).join('')}</ul>`:`<p class="sub">${P?'No change in the main figures since '+pday+'.':'Nothing to compare yet.'}</p>`}</div>`}
+${frw.length?`<p class="frx"><b>Waiting on:</b> ${frw.map(esc).join('; ')}. Company totals and transporter ledgers are read from the books, so they move only when the books are read again.</p>`:''}</details>`:'';
+return head('Summary','Today',`The numbers that matter, as on ${dt(D.built.slice(0,10))}. Tap a tile to open its section.`,null)+intelTiles(now)+fresh+
+`<details class="box smore"><summary><h2>${P?`What changed since ${pday}`:'Main figures'}</h2><span>Show</span></summary><div class="smg">${cards.join('')}</div>`+(NW&&NW.has?nwSummary():'')+pos+tps+
+`<div><h2>In short</h2>${lines.length?`<ul class="sml">${lines.map(l=>`<li><a href="#${l[1]}" style="color:inherit">${esc(l[0])}</a></li>`).join('')}</ul>`:`<p class="sub">${P?'No change in the main figures since '+pday+'.':'Nothing to compare yet.'}</p>`}</div></details>`}
 
 
 
@@ -546,7 +571,7 @@ app.querySelectorAll('.kpi b,.sm b').forEach(el=>{if(el.children.length)return;c
 const raw=m[0],val=parseFloat(raw.replace(/,/g,'')),dec=(m[1]||'').length-(m[1]?1:0),com=raw.includes(','),pre=t.slice(0,m.index),post=t.slice(m.index+raw.length);
 if(!isFinite(val)||Math.abs(val)<2&&!dec)return;const fmt=v=>com?v.toLocaleString('en-IN',{minimumFractionDigits:dec,maximumFractionDigits:dec}):v.toFixed(dec);
 const t0=performance.now(),d=650;const step=n=>{const k=Math.min(1,(n-t0)/d),e=1-Math.pow(1-k,3);el.textContent=pre+fmt(val*e)+post;if(k<1)requestAnimationFrame(step);else el.textContent=t};requestAnimationFrame(step)})}
-function show(){const v=(location.hash||'#home').slice(1);try{NW=nwFor(v)}catch(e){console.error(e);NW=NW0}const f=V[v]||V.home;document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')=='#'+(V[v]?v:'home')));
+function show(){const v=(location.hash||'#summary').slice(1);try{NW=nwFor(v)}catch(e){console.error(e);NW=NW0}const f=V[v]||V.home;document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')=='#'+(V[v]?v:'home')));
 let html;try{html=f()}catch(e){console.error(e);html=head('Section','This section could not be shown','Something in today\'s data did not fit this page. Other sections still work. ('+esc(e.message)+')')}
 app.innerHTML=html;try{nwPlace(V[v]?v:'home')}catch(e){console.error(e)}
 for(const step of [drawCons,drawSales,wireTransport,wireSSP,wireExp,wireHeld,()=>{const q=document.getElementById('q');if(q){q.addEventListener('input',debtTable);const qn=document.getElementById('qn');if(qn)qn.onclick=()=>{DONLY=!DONLY;qn.setAttribute('aria-pressed',DONLY);debtTable()};debtTable()}}]){try{step()}catch(e){console.error(e);const b=document.createElement('p');b.className='sub';b.style.cssText='padding:10px 14px;border:1px solid var(--line);border-radius:10px;margin:0 0 14px';b.textContent='Part of this page could not be shown: '+e.message;app.append(b)}}
@@ -559,7 +584,7 @@ for(const id of ['mmenu','mmore'])document.getElementById(id)?.addEventListener(
 document.getElementById('scrim')?.addEventListener('click',()=>set(false));
 document.querySelectorAll('nav a').forEach(a=>a.addEventListener('click',()=>set(false)));
 addEventListener('keydown',e=>{if(e.key=='Escape')set(false)});
-const sync=()=>{const v=(location.hash||'#home').slice(1),a=document.querySelector(`nav a[href="#${v}"]`)||document.querySelector('nav a[href="#home"]');
+const sync=()=>{const v=(location.hash||'#summary').slice(1),a=document.querySelector(`nav a[href="#${v}"]`)||document.querySelector('nav a[href="#home"]');
 const m=document.getElementById('mtitle');if(m)m.textContent=a?a.firstChild.textContent.trim():'Teesta';
 document.querySelectorAll('.tabbar a').forEach(x=>x.toggleAttribute('aria-current',x.getAttribute('href')=='#'+v));
 const mo=document.getElementById('mmore');if(mo)mo.toggleAttribute('aria-current',!document.querySelector(`.tabbar a[href="#${v}"]`)&&!b.classList.contains('menu')&&false)};
@@ -645,6 +670,18 @@ nav{border-radius:18px 0 0 18px}
 }
 @keyframes pop4{0%{transform:scale(.8)}100%{transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){.kpi,a.box,a.sm,.tabbar *{transition:none!important;animation:none!important}}
+.itg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:18px}
+.it{background:var(--card);border:1px solid light-dark(#e3e9e5,#24302b);border-radius:16px;padding:16px 16px 14px;box-shadow:var(--sh);display:flex;flex-direction:column;gap:6px;position:relative;overflow:hidden;color:inherit;text-decoration:none;transition:transform .18s ease,box-shadow .18s ease}
+.it::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--s)}.it.g{--s:var(--g)}.it.a{--s:var(--amb)}.it.r{--s:var(--red)}
+.itl1{font-size:12.5px;font-weight:650;color:var(--mut);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.itd{font-size:11px;font-weight:700;color:var(--s);background:color-mix(in srgb,var(--s) 12%,transparent);padding:1px 8px;border-radius:99px;white-space:nowrap}
+.itv{font-size:28px;font-weight:750;letter-spacing:-.02em;line-height:1.15}.its{font-size:13px;color:var(--mut)}.its b{color:var(--ink);font-weight:600}
+.itl{margin:2px 0 0;padding:0;list-style:none;font-size:13px}.itl li{display:flex;justify-content:space-between;gap:8px;border-top:1px dashed var(--line);padding:3px 0}.itl li b{white-space:nowrap}
+.itgo{margin-top:auto;font-size:12.5px;color:var(--g);font-weight:600;padding-top:4px}
+@media(hover:hover){.it:hover{transform:translateY(-2px)}}.it:active{transform:scale(.98)}
+.smore>summary{display:flex;justify-content:space-between;align-items:center;cursor:pointer;list-style:none}.smore>summary::-webkit-details-marker{display:none}.smore>summary h2{margin:0}.smore>summary span{font-size:13px;color:var(--g);font-weight:600;text-align:right}.smore[open]>summary span{opacity:.6}.smore[open]>summary{margin-bottom:12px}.smore .box{box-shadow:none;margin:12px 0 0}
+@media(max-width:1100px){.itg{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.itg{grid-template-columns:1fr}}@media(max-width:560px){.itg{gap:10px}.it{padding:12px 12px 10px;border-radius:14px}.itv{font-size:21px}.its,.itl{font-size:12px}.itl1{font-size:11.5px}}
 </style>
 <script data-motion4>
 {
