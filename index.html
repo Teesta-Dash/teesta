@@ -564,6 +564,8 @@ const m=document.getElementById('mtitle');if(m)m.textContent=a?a.firstChild.text
 document.querySelectorAll('.tabbar a').forEach(x=>x.toggleAttribute('aria-current',x.getAttribute('href')=='#'+v));
 const mo=document.getElementById('mmore');if(mo)mo.toggleAttribute('aria-current',!document.querySelector(`.tabbar a[href="#${v}"]`)&&!b.classList.contains('menu')&&false)};
 addEventListener('hashchange',sync);sync()})();
+// moving between sections replaces the page address instead of adding to history, so one Back press leaves the dashboard
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href^="#"]');if(!a||e.ctrlKey||e.metaKey||e.shiftKey||a.target)return;const h=a.getAttribute('href');if(!V[h.slice(1)])return;e.preventDefault();if(location.hash!=h)location.replace(h)});
 const emb=document.getElementById('embedded-data');
 if(emb){try{start(JSON.parse(emb.textContent))}catch(e){console.error(e);app.innerHTML=head('Error','Could not read the data in this file','Download the HTML again from the dashboard. ('+esc(e.message)+')')}}
 else fetch('data.json').then(r=>r.json()).then(start).catch(e=>{app.innerHTML=head('Error','Could not load the data file','The page loaded but data.json did not: '+esc(e.message))});
