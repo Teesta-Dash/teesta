@@ -571,11 +571,35 @@ app.querySelectorAll('.kpi b,.sm b').forEach(el=>{if(el.children.length)return;c
 const raw=m[0],val=parseFloat(raw.replace(/,/g,'')),dec=(m[1]||'').length-(m[1]?1:0),com=raw.includes(','),pre=t.slice(0,m.index),post=t.slice(m.index+raw.length);
 if(!isFinite(val)||Math.abs(val)<2&&!dec)return;const fmt=v=>com?v.toLocaleString('en-IN',{minimumFractionDigits:dec,maximumFractionDigits:dec}):v.toFixed(dec);
 const t0=performance.now(),d=650;const step=n=>{const k=Math.min(1,(n-t0)/d),e=1-Math.pow(1-k,3);el.textContent=pre+fmt(val*e)+post;if(k<1)requestAnimationFrame(step);else el.textContent=t};requestAnimationFrame(step)})}
+function salesReport(){const S=D.sales;if(!S||!S.hist)return'';const fys=Object.keys(S.hist).sort(),fi=fys.indexOf(S.fy),pf=fys[fi-1];if(!pf)return'';
+const MN=['Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec','Jan','Feb','Mar'],mon=f=>{const m=Array(12).fill(0);for(const v of Object.values(S.hist[f]))v.forEach((x,j)=>m[j]+=x||0);return m};
+const A=mon(S.fy),B=mon(pf),mi=(new Date(S.asOf).getMonth()+9)%12,fy=A.reduce((a,b)=>a+b,0),ya=A.slice(0,mi).reduce((a,b)=>a+b,0),yb=B.slice(0,mi).reduce((a,b)=>a+b,0),pc=yb?(ya-yb)/yb*100:0;
+const rs=v=>v>=1e7?'₹'+(v/1e7).toFixed(2)+' cr':'₹'+(v/1e5).toFixed(1)+' L';
+const spark=(v,w=220,h=46)=>{const mx=Math.max(...v)||1;return`<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" preserveAspectRatio="none"><polyline points="${v.map((x,i)=>`${(i*w/(v.length-1)).toFixed(1)},${(h-4-x/mx*(h-8)).toFixed(1)}`).join(' ')}" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/></svg>`};
+const mb=v=>{const mx=Math.max(...v)||1;return`<svg viewBox="0 0 ${v.length*12} 40" width="${v.length*12}" height="40">${v.map((x,i)=>`<rect x="${i*12}" y="${(40-x/mx*40).toFixed(1)}" width="8" height="${(x/mx*40).toFixed(1)}" rx="2" fill="#2f62e6" opacity="${i==v.length-1?1:.35}"/>`).join('')}</svg>`};
+const wave=(w=900,h=230)=>{const n=mi+1,mx=Math.max(...A.slice(0,n),...B.slice(0,n))*1.1||1,X=i=>40+i*(w-60)/(n-1||1),Y=v=>h-30-v/mx*(h-60);let o=`<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}">`;
+for(let k=0;k<5;k++){const y=Y(mx*k/4.4);o+=`<line x1="40" x2="${w-20}" y1="${y}" y2="${y}" stroke="currentColor" opacity=".12"/><text x="34" y="${y+4}" font-size="11" text-anchor="end" fill="currentColor" opacity=".55">${(mx*k/4.4/1000).toFixed(0)}K</text>`}
+for(let i=0;i<n-1;i++){const c=(A[i]+A[i+1])>=(B[i]+B[i+1])?'#2f62e6':'#e0566b';o+=`<path d="M${X(i)},${Y(A[i])} L${X(i+1)},${Y(A[i+1])} L${X(i+1)},${Y(B[i+1])} L${X(i)},${Y(B[i])}Z" fill="${c}" opacity=".16"/>`}
+o+=`<polyline points="${B.slice(0,n).map((v,i)=>X(i)+','+Y(v)).join(' ')}" fill="none" stroke="#a9b4c8" stroke-width="2" stroke-dasharray="5 5"/><polyline class="rwl" points="${A.slice(0,n).map((v,i)=>X(i)+','+Y(v)).join(' ')}" fill="none" stroke="#2f62e6" stroke-width="3" stroke-linejoin="round"/>`;
+A.slice(0,n).forEach((v,i)=>{o+=`<circle cx="${X(i)}" cy="${Y(v)}" r="4" fill="var(--card)" stroke="#2f62e6" stroke-width="2"><title>${MN[i]}: ${num(v)} MT this year, ${num(B[i])} MT last year</title></circle><text x="${X(i)}" y="${h-10}" font-size="11.5" text-anchor="middle" fill="currentColor" opacity=".6">${MN[i]}</text><text x="${X(i)}" y="${Y(v)-10}" font-size="11" font-weight="700" text-anchor="middle" fill="currentColor">${(v/1000).toFixed(1)}K</text>`});return o+'</svg>'};
+const P=Object.entries((S.factory||{}).byItem||{}).sort((a,b)=>b[1]-a[1]),pt=P.reduce((a,b)=>a+b[1],0)||1,sh=['#1f4fd1','#2f62e6','#4c7bf0','#7aa0f5','#a9c1f8'];
+const st=(S.states||Object.keys(S.hist[S.fy])).map(k=>[k,(S.hist[S.fy][k]||[]).slice(0,mi).reduce((a,b)=>a+(b||0),0),(S.hist[pf][k]||[]).slice(0,mi).reduce((a,b)=>a+(b||0),0)]).filter(x=>x[1]||x[2]).sort((a,b)=>b[1]-a[1]);
+const mxs=Math.max(...st.map(x=>x[1]))||1,mxd=Math.max(...st.map(x=>Math.abs(x[1]-x[2])))||1;
+const R=(D.debtors&&D.debtors.rows)||[],ds={};R.forEach(r=>{if(r.due>0)ds[r.state]=(ds[r.state]||0)+r.due});const dl=Object.entries(ds).sort((a,b)=>b[1]-a[1]),dt0=dl.reduce((a,b)=>a+b[1],0),mxdd=dl.length?dl[0][1]:1;
+const od=R.filter(r=>r.due>0&&/OVER/i.test(r.flag||'')).reduce((a,r)=>a+r.due,0),rec=R.reduce((a,r)=>a+(r.recd||0),0),C=2*Math.PI*42,ratio=B[mi]?A[mi]/B[mi]:0;
+return`<div class="rp rp1"><div class="rc rhero"><div class="lab">Dispatched this year</div><div class="big">${num(fy)} MT</div><span class="pill">${pc>=0?'+':'−'}${Math.abs(pc).toFixed(1)}% ${MN[0]}–${MN[mi-1]} vs last year</span>${spark(A.slice(0,mi+1))}</div>
+<div class="rc rk"><div class="lab">${MN[0]}–${MN[mi-1]} growth</div><div class="big ${pc>=0?'up':'dn'}">${pc>=0?'+':'−'}${Math.abs(pc).toFixed(1)}%</div><div class="ft"><span>${num(ya)} vs ${num(yb)} MT</span>${mb(A.slice(0,mi))}</div></div>
+<div class="rc rk"><div class="lab">${MN[mi]} so far</div><div style="display:flex;gap:14px;align-items:center"><svg viewBox="0 0 110 110" width="100" height="100"><circle cx="55" cy="55" r="42" fill="none" stroke="var(--bg)" stroke-width="12"/><circle cx="55" cy="55" r="42" fill="none" stroke="#2f62e6" stroke-width="12" stroke-linecap="round" stroke-dasharray="${(C*Math.min(1,ratio)).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 55 55)"/><text x="55" y="61" text-anchor="middle" font-size="18" font-weight="800" fill="currentColor">${(ratio*100).toFixed(0)}%</text></svg><div class="ft" style="display:block">${num(A[mi])} MT<br>of ${num(B[mi])} MT in all of last ${MN[mi]}</div></div></div>
+<a class="rc rk" href="#debtors" style="color:inherit;text-decoration:none"><div class="lab">Dealers owe us</div><div class="big">${rs(dt0)}</div><div class="ft"><span>${rs(rec)} collected this month<br><b class="dn">${rs(od)}</b> overdue</span></div></a></div>
+<div class="rp rp2"><div class="rc"><h3>Monthly dispatch</h3><div class="s">This year against last year. Blue shading = ahead, red = behind. Hover a point for figures.</div><div class="rleg"><span><i></i>FY ${S.fy}</span><span><i class="l"></i>FY ${pf}</span></div><div class="rwv">${wave()}</div></div>
+<div class="rc"><h3>Products driving volume</h3><div class="s">Factory dispatch this year by product</div><div class="rtm">${P.map(([n,v],i)=>`<div style="background:${sh[i%5]}"><b>${(v/1000).toFixed(1)}K MT</b><span>${esc(n)}</span><em>${(v/pt*100).toFixed(0)}%</em></div>`).join('')}</div></div></div>
+<div class="rp rp3"><div class="rc"><h3>States, explained</h3><div class="s">${MN[0]}–${MN[mi-1]} dispatch (MT) and change on last year</div><table class="rtab"><thead><tr><th>State</th><th class="n">This year</th><th class="rhide"></th><th class="n">Last year</th><th class="n">Change</th><th class="rhide"></th></tr></thead><tbody>${st.map(([k,a,b])=>{const u=a>=b,c=b?Math.abs((a-b)/b*100):0;return`<tr><td>${esc(title(k))}</td><td class="n">${num(a)}</td><td class="rhide"><div class="rib"><i style="width:${(a/mxs*100).toFixed(1)}%"></i></div></td><td class="n" style="color:var(--mut)">${num(b)}</td><td class="n ${u?'up':'dn'}">${u?'+':'−'}${c.toFixed(1)}%</td><td class="rhide"><div class="rvb"><i style="background:${u?'#1fa37a':'#e0566b'};width:${(Math.abs(a-b)/mxd*50).toFixed(1)}%;${u?'left:50%':'right:50%'}"></i></div></td></tr>`}).join('')}</tbody></table></div>
+<div class="rc"><h3>Dues by state</h3><div class="s">What dealers owe us${D.debtors&&D.debtors.asOf?', as on '+dt(D.debtors.asOf):''}. Tap to open Debtors.</div>${dl.map(([k,v])=>`<a class="rhb" href="#debtors"><span>${esc(k)}</span><div><i style="width:${(v/mxdd*100).toFixed(1)}%"></i></div><b>${rs(v)}</b></a>`).join('')}</div></div>`}
 function show(){const v=(location.hash||'#summary').slice(1);try{NW=nwFor(v)}catch(e){console.error(e);NW=NW0}const f=V[v]||V.home;document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')=='#'+(V[v]?v:'home')));
 let html;try{html=f()}catch(e){console.error(e);html=head('Section','This section could not be shown','Something in today\'s data did not fit this page. Other sections still work. ('+esc(e.message)+')')}
 app.innerHTML=html;try{nwPlace(V[v]?v:'home')}catch(e){console.error(e)}
 for(const step of [drawCons,drawSales,wireTransport,wireSSP,wireExp,wireHeld,()=>{const q=document.getElementById('q');if(q){q.addEventListener('input',debtTable);const qn=document.getElementById('qn');if(qn)qn.onclick=()=>{DONLY=!DONLY;qn.setAttribute('aria-pressed',DONLY);debtTable()};debtTable()}}]){try{step()}catch(e){console.error(e);const b=document.createElement('p');b.className='sub';b.style.cssText='padding:10px 14px;border:1px solid var(--line);border-radius:10px;margin:0 0 14px';b.textContent='Part of this page could not be shown: '+e.message;app.append(b)}}
-try{frTag(V[v]?v:'home')}catch(e){console.error(e)}try{countUp()}catch(e){console.error(e)}
+try{frTag(V[v]?v:'home')}catch(e){console.error(e)}if(v=='sales'){try{const h=app.querySelector('.head');if(h){h.querySelector('.kpis')?.remove();h.insertAdjacentHTML('afterend',salesReport())}}catch(e){console.error(e)}}try{countUp()}catch(e){console.error(e)}
 scrollTo(0,0)}
 let showQ=0;addEventListener('hashchange',()=>{if(!D)return;cancelAnimationFrame(showQ);showQ=requestAnimationFrame(show)});
 const start=j=>{D=j;try{NW=computeNew();NW0=NW;NWS=[NW];for(const p of (D.prevs||[]).slice(1)){try{NWS.push(computeNew(p))}catch(e){console.error(e)}}}catch(e){console.error(e)}document.getElementById('built').textContent='Updated '+j.built+' IST.'+(NW.has?' Blue shows what is new since '+nwDay()+'.':'');show();try{nwNav()}catch(e){console.error(e)}initHeld();wireTools()};
@@ -688,6 +712,43 @@ nav{border-radius:18px 0 0 18px}
 .tabbar::-webkit-scrollbar{display:none}
 .tabbar a,.tabbar button{flex:0 0 auto;min-width:72px;padding:6px 8px!important;scroll-snap-align:center}
 }
+/* ===== report-style theme (preview) ===== */
+:root{--bg:light-dark(#eef2f8,#0d1422);--card:light-dark(#ffffff,#141d2e);--ink:light-dark(#1b2a4a,#e6ecf8);--mut:light-dark(#6b778c,#97a3ba);--line:light-dark(#e3e8f1,#24304a);
+--g:light-dark(#1f4fd1,#7aa0f5);--g2:light-dark(#dfe8fc,#1b2b52);--g3:light-dark(#9db6f3,#34508f);--rail:light-dark(#0b2a5b,#081a3a);--nw:light-dark(#1f4fd1,#7aa0f5);--nw2:light-dark(#e6edfd,#17264a);
+--up:light-dark(#178a5b,#5cc59a);--sh:0 1px 2px rgba(20,40,90,.06),0 8px 24px rgba(20,40,90,.08)}
+body{background:var(--bg)!important}
+nav{background:linear-gradient(180deg,#0b2a5b,#123c84)!important;color:#c9d6f2}
+nav a{color:#c9d6f2}
+nav a[aria-current]{background:#fff;color:#0b2a5b;box-shadow:0 4px 14px rgba(0,0,0,.22)}
+.head{background:transparent!important;border:0!important;box-shadow:none!important;padding:6px 2px 4px!important}
+.head h1{font-family:Georgia,"Times New Roman",serif!important;font-weight:600!important;letter-spacing:-.01em}
+.head .eyebrow{color:var(--g)!important}
+.head .kpis{gap:14px}
+.head .kpi{background:var(--card)!important;border:0!important;border-radius:14px!important;box-shadow:var(--sh);padding:14px 16px!important}
+.head .kpi:first-child{background:linear-gradient(135deg,#1f4fd1,#3a6ff0)!important;color:#fff}
+.head .kpi:first-child span{color:rgba(255,255,255,.85)!important}
+.box,.it{border:0!important;border-radius:14px!important;box-shadow:var(--sh)!important}
+.box h2{font-size:15px}
+.it.g{--s:#178a5b}
+.apbar{background:linear-gradient(90deg,#0b2a5b,#123c84)!important}
+.tabbar [aria-current]{color:#1f4fd1!important;background:#e6edfd!important}
+/* sales report blocks */
+.rp{display:grid;gap:16px;margin:4px 0 16px}.rp1{grid-template-columns:1.6fr 1fr 1fr 1fr}.rp2{grid-template-columns:2.2fr 1fr}.rp3{grid-template-columns:1.3fr 1fr}
+.rp>*{min-width:0}.rc{background:var(--card);border-radius:14px;padding:16px 18px;box-shadow:var(--sh)}
+.rc h3{margin:0 0 2px;font-size:13.5px}.rc .s{color:var(--mut);font-size:12px;margin-bottom:10px}
+.rhero{background:linear-gradient(135deg,#1f4fd1,#3a6ff0);color:#fff}.rhero .lab{opacity:.85;font-size:12.5px;font-weight:600}.rhero .big{font-size:38px;font-weight:800;letter-spacing:-.02em;margin:4px 0}
+.rhero .pill{color:#fff!important;display:inline-block;background:rgba(255,255,255,.18);border-radius:99px;padding:2px 10px;font-size:12px;font-weight:600}
+.rk .lab{color:var(--mut);font-size:12.5px;font-weight:600}.rk .big{font-size:27px;font-weight:800;letter-spacing:-.02em;margin:4px 0 2px}.rk .ft{display:flex;justify-content:space-between;align-items:end;gap:8px;color:var(--mut);font-size:12px}
+.up{color:var(--up);font-weight:700}.dn{color:var(--red);font-weight:700}
+.rtm{display:flex;flex-direction:column;gap:8px}.rtm>div{border-radius:10px;color:#fff;padding:11px 12px;display:flex;align-items:center;gap:12px}.rtm b{font-size:17px;white-space:nowrap;min-width:84px}.rtm span{font-size:12.5px;flex:1;line-height:1.25}.rtm em{font-style:normal;font-size:11px;opacity:.85}
+.rtab{width:100%;border-collapse:collapse;font-size:13px}.rtab th{text-align:left;color:var(--mut);font-weight:600;font-size:11.5px;padding:6px 8px;border-bottom:1px solid var(--line)}.rtab td{padding:8px;border-bottom:1px solid var(--line)}.rtab .n{text-align:right;font-variant-numeric:tabular-nums}
+.rib{height:10px;background:var(--bg);border-radius:99px;min-width:80px}.rib i{display:block;height:100%;background:#1fa37a;border-radius:99px}
+.rvb{position:relative;height:10px;min-width:80px}.rvb::before{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;border-left:1px solid var(--line)}.rvb i{position:absolute;top:0;height:100%;border-radius:3px}
+.rhb{display:grid;grid-template-columns:110px 1fr 70px;gap:10px;align-items:center;margin:7px 0;font-size:13px;color:inherit;text-decoration:none}.rhb div{height:12px;background:var(--bg);border-radius:99px}.rhb i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#1f4fd1,#4c7bf0)}.rhb b{text-align:right}
+.rleg{display:flex;gap:14px;font-size:12px;color:var(--mut);margin:-4px 0 6px}.rleg i{display:inline-block;width:18px;height:3px;background:#2f62e6;vertical-align:3px;margin-right:6px}.rleg i.l{background:repeating-linear-gradient(90deg,#a9b4c8 0 5px,transparent 5px 10px)}
+.rwv{overflow-x:auto}
+@media(max-width:1000px){.rp1{grid-template-columns:1fr 1fr}.rp2,.rp3{grid-template-columns:1fr}}
+@media(max-width:640px){.rhero,.rp1>.rc:last-child{grid-column:1/-1}.rhero .big{font-size:30px}.rk .big{font-size:21px}.rwv svg{min-width:640px}.rhide{display:none}}
 </style>
 <script data-motion4>
 {
